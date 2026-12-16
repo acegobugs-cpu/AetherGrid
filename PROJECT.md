@@ -2,7 +2,7 @@
 
 ## Project Definition & Architecture
 
-> **Status:** Phases 0–10 + Observability Implemented
+> **Status:** Phases 0–12 Complete (Next: Phase 13 — Deployment)
 > **Version:** 0.1
 > **Year:** 2026
 
@@ -683,46 +683,32 @@ The initial architectural direction is:
 ---
 
 
-PHASE 0
-Architecture
+PHASE 0  — Architecture ✅
    ↓
-PHASE 1
-Control Plane
+PHASE 1  — Control Plane ✅
    ↓
-PHASE 2
-Edge Agent
+PHASE 2  — Edge Agent ✅
    ↓
-PHASE 3
-Reconciliation ⭐
+PHASE 3  — Reconciliation ⭐ ✅
    ↓
-PHASE 4
-Kubernetes
+PHASE 4  — Kubernetes Integration ✅
    ↓
-PHASE 5
-Operator ⭐
+PHASE 5  — Kubernetes Operator ⭐ ✅
    ↓
-PHASE 6
-Terraform
+PHASE 6  — Infrastructure Provisioning (Terraform) ✅
    ↓
-PHASE 7
-WireGuard
+PHASE 7  — Secure Edge Networking & Node Bootstrap (WireGuard / SSH) ✅
    ↓
-PHASE 8
-Observability
+PHASE 8  — k3s Cluster Bootstrap & Node Registration ✅
    ↓
-PHASE 9
-Failure Recovery ⭐
+PHASE 9  — Autonomous Infrastructure Reconciliation & Failure Recovery ⭐ ✅
    ↓
-PHASE 10
-Security
+PHASE 10 — Security Hardening ✅
    ↓
-PHASE 11
-E2E Testing
+PHASE 11 — Observability (Prometheus) ✅
    ↓
-PHASE 12
-Deployment
+PHASE 12 — E2E Testing ✅
    ↓
-PHASE 13
-Portfolio
-
-> **Implementation note:** Phases 6–10 in `agent/Phase6.md`–`Phase10.md` were executed in the order Terraform (6), WireGuard/SSH Bootstrap (7), k3s Cluster Bootstrap (8), Autonomous Recovery (9), and Security Hardening (10), followed by Prometheus Observability (`/metrics` on `controlPlane`, `nodeAgent`, and `operator`). Multi-component E2E testing and Deployment/CI remain on the roadmap.
+PHASE 13 — Deployment (Next)
+   ↓
+PHASE 14 — Portfolio

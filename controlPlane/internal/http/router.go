@@ -124,7 +124,9 @@ func NewRouter(services Services, security Security, logger *log.Logger) http.Ha
 
 	guard("GET /nodes/{id}/state", viewer, nil, nodeHandler.State)
 	guard("PUT /nodes/{id}/state", self, mutatingLimiter, nodeHandler.SetState)
-	guard("GET /nodes/{id}/desired-state", viewer, nil, nodeHandler.DesiredState)
+	guard("GET /nodes/{id}/desired-state",
+		middleware.Policy{MinRole: auth.RoleViewer, AllowAgent: true, AgentSelfOnly: true},
+		nil, nodeHandler.DesiredState)
 	guard("PUT /nodes/{id}/desired-state", operator, mutatingLimiter, nodeHandler.SetDesiredState)
 
 	guard("GET /nodes/{id}/kubernetes", viewer, nil, kubernetesHandler.State)
