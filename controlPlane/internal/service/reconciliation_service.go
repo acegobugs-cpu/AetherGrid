@@ -14,6 +14,7 @@ import (
 // engine. Handlers talk to it; it owns the engine lifecycle.
 type ReconciliationService struct {
 	engine           *reconcile.Reconciler
+	executor         *reconcile.ReconciliationExecutor
 	repo             repository.NodeRepository
 	history          repository.ReconciliationHistoryRepository
 	clusters         repository.ClusterRepository
@@ -39,11 +40,18 @@ func NewReconciliationService(
 
 	return &ReconciliationService{
 		engine:           engine,
+		executor:         executor,
 		repo:             repo,
 		history:          history,
 		clusters:         clusters,
 		heartbeatTimeout: cfg.HeartbeatTimeout,
 	}
+}
+
+// SetReplacementProvisioner wires the Phase 6 provisioning adapter used for
+// PROVISION_REPLACEMENT recovery actions.
+func (s *ReconciliationService) SetReplacementProvisioner(provisioner reconcile.ReplacementProvisioner) {
+	s.executor.SetReplacementProvisioner(provisioner)
 }
 
 // SetClusterInspector wires the recovery preconditions onto the engine. It

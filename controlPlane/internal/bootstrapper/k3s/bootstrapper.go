@@ -82,6 +82,8 @@ type K3sBootstrapper struct {
 const DefaultK3sVersion = "v1.32.2+k3s1"
 
 // NewK3sBootstrapper constructs a K3sBootstrapper with the given dependencies.
+// When k8sFactory is nil, a default client-go factory parsing kubeconfig YAML
+// is used.
 func NewK3sBootstrapper(
 	ssh SSHExecutor,
 	k8sFactory k8sClientFactory,
@@ -89,6 +91,9 @@ func NewK3sBootstrapper(
 	metrics *Metrics,
 	logger *log.Logger,
 ) *K3sBootstrapper {
+	if k8sFactory == nil {
+		k8sFactory = defaultK8sClientFactory
+	}
 	return &K3sBootstrapper{
 		ssh:               ssh,
 		k8sFactory:        k8sFactory,
@@ -102,6 +107,17 @@ func NewK3sBootstrapper(
 		defaultK3sPort:    6443,
 		kubeconfigPath:    "/etc/rancher/k3s/k3s.yaml",
 	}
+}
+
+func defaultK8sClientFactory(kubeconfigContent string) (kubernetes.Interface, error) {
+	cfg, err := clientcmd.RESTConfigFromKubeConfig([]byte(kubeconfigContent))
+	if err != nil {
+		cfg, err = clientcmd.BuildConfigFromFlags("", kubeconfigContent)
+		if err != nil {
+			return nil, fmt.Errorf("loading kubeconfig: %w", err)
+		}
+	}
+	return kubernetes.NewForConfig(cfg)
 }
 
 // bootstrapStepTimeout is the default timeout for a single bootstrap step.
@@ -218,7 +234,12 @@ func (b *K3sBootstrapper) InitializeServer(ctx context.Context, clusterID, nodeI
 
 	if initialized {
 		b.logger.Printf("k3s: server already initialized on node %s, retrieving join info", nodeID)
-		return b.retrieveJoinInfo(ctx, endpoint, port, user, keyPath)
+		joinInfo, err := b.retrieveJoinInfo(ctx, endpoint, port, user, keyPath)
+		if err != nil {
+			return nil, err
+		}
+		b.joinInfo = joinInfo
+		return joinInfo, nil
 	}
 
 	// Start the k3s server

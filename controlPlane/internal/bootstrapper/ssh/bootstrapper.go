@@ -37,6 +37,11 @@ func NewSSHBootstrapper(endpoint, privateKeyPath string, logger *log.Logger) *SS
 	}
 }
 
+// SetNetworkManager attaches a WireGuard NetworkManager for ConfigureNetwork.
+func (s *SSHBootstrapper) SetNetworkManager(netmgr networkmanager.NetworkManager) {
+	s.netmgr = netmgr
+}
+
 // lookupPrivateKey reads the SSH private key from disk.
 func (s *SSHBootstrapper) lookupPrivateKey() (string, error) {
 	data, err := os.ReadFile(s.privateKeyPath)
@@ -98,6 +103,14 @@ func (s *SSHBootstrapper) InstallAgent(ctx context.Context, nodeID string) (*boo
 // the peer, and verifies private network connectivity via the NetworkManager.
 func (s *SSHBootstrapper) ConfigureNetwork(ctx context.Context, nodeID string) (*bootstrapper.BootstrapOperationResult, error) {
 	s.logger.Printf("bootstrap: configuring WireGuard on node %s", nodeID)
+
+	if s.netmgr == nil {
+		return &bootstrapper.BootstrapOperationResult{
+			Step:      string(bootstrapper.BootstrapStepConfigureNet),
+			Succeeded: false,
+			Error:     "network manager is not configured",
+		}, nil
+	}
 
 	// Use the NetworkManager to generate keys and configure the peer.
 	publicKey, privateKey, err := s.netmgr.CreateIdentity(ctx)
@@ -177,7 +190,7 @@ func (s *SSHBootstrapper) VerifyConnectivity(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("dialing control plane %s: %w", s.endpoint, err)
 	}
-	_ = conn // connection established; we just verify reachability
+	defer conn.Close()
 	return nil
 }
 

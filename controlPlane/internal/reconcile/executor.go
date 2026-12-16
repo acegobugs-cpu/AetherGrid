@@ -62,6 +62,12 @@ func NewReconciliationExecutor(
 	}
 }
 
+// SetReplacementProvisioner wires the optional replacement provisioner used for
+// PROVISION_REPLACEMENT actions.
+func (e *ReconciliationExecutor) SetReplacementProvisioner(replacement ReplacementProvisioner) {
+	e.replacement = replacement
+}
+
 // Execute applies a planned action.
 func (e *ReconciliationExecutor) Execute(ctx context.Context, plan Plan) error {
 	switch plan.Action {

@@ -210,7 +210,7 @@ Domain models live in `internal/domain` and depend on neither HTTP nor SQLite.
 ### Project layout
 
 ```text
-cmd/aether-grid/main.go                  Entry point, config, server lifecycle
+cmd/control-plane/main.go                Entry point, config, server lifecycle
 internal/config/                         Environment-based configuration
 internal/domain/                         Node, state, reconciliation models
 internal/service/                        Business logic and engine facade
@@ -232,7 +232,7 @@ tests/                                   End-to-end integration tests
 Requirements: Go 1.22+ (tested with 1.26).
 
 ```bash
-go run ./cmd/aether-grid
+go run ./cmd/control-plane
 ```
 
 The server listens on `0.0.0.0:8080` by default and creates its SQLite database (and the `data/` directory) on first start. Migrations are applied automatically at startup.
@@ -255,7 +255,7 @@ Example with overrides:
 
 ```bash
 SERVER_HOST=127.0.0.1 SERVER_PORT=9000 DATABASE_PATH=/tmp/aether-grid.db \
-RECONCILIATION_INTERVAL=5s RECONCILIATION_WORKERS=8 go run ./cmd/aether-grid
+RECONCILIATION_INTERVAL=5s RECONCILIATION_WORKERS=8 go run ./cmd/control-plane
 ```
 
 ---

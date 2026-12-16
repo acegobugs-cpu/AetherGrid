@@ -176,6 +176,9 @@ func (s *ClusterService) Delete(ctx context.Context, id string) error {
 
 // StartBootstrap begins an asynchronous cluster bootstrap operation.
 func (s *ClusterService) StartBootstrap(ctx context.Context, clusterID string) (*domain.ClusterOperation, error) {
+	if s.bootstrapper == nil {
+		return nil, errors.New("cluster bootstrapper is not configured")
+	}
 	cluster, err := s.clusterRepo.GetByID(ctx, clusterID)
 	if err != nil {
 		return nil, err

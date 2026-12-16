@@ -14,8 +14,10 @@ import (
 
 	"AetherGrid/controlPlane/internal/audit"
 	"AetherGrid/controlPlane/internal/auth"
+	"AetherGrid/controlPlane/internal/bootstrapper/k3s"
 	"AetherGrid/controlPlane/internal/config"
 	apihandler "AetherGrid/controlPlane/internal/http"
+	"AetherGrid/controlPlane/internal/networkmanager/wg"
 	"AetherGrid/controlPlane/internal/provisioning"
 	"AetherGrid/controlPlane/internal/provisioning/terraform"
 	"AetherGrid/controlPlane/internal/reconcile"
@@ -114,12 +116,26 @@ func main() {
 		&provisioning.Metrics{},
 		logger,
 	)
+	wgProvisioner := wg.NewProvisioner("")
+	infrastructureService.SetBootstrapper(service.NewInfraSSHBootstrapRunner(wgProvisioner, "", logger))
+
+	// Phase 9 autonomous worker replacement reuses the Phase 6 provisioner.
+	reconcilerSvc.SetReplacementProvisioner(
+		service.NewReplacementProvisioner(infrastructureService, nodeRepo, logger))
+
+	k3sBootstrapper := k3s.NewK3sBootstrapper(
+		k3s.NewSystemSSHExecutor(),
+		nil,
+		k3s.NewClusterStoreAdapter(clusterRepo, nodeRepo),
+		&k3s.Metrics{},
+		logger,
+	)
 
 	clusterService := service.NewClusterService(
 		clusterRepo,
 		clusterOpRepo,
 		nodeRepo,
-		nil, // K3sBootstrapper - will be initialized later
+		k3sBootstrapper,
 		logger,
 	)
 

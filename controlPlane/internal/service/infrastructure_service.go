@@ -20,17 +20,24 @@ import (
 // against an infrastructure deployment that already has an operation running.
 var ErrOperationInProgress = errors.New("another operation is already in progress for this infrastructure")
 
+// BootstrapRunner executes node-level bootstrap (SSH + WireGuard + agent)
+// for a provisioned infrastructure deployment.
+type BootstrapRunner interface {
+	BootstrapInfrastructure(ctx context.Context, infra *domain.Infrastructure) error
+}
+
 // InfrastructureService owns infrastructure definitions and their lifecycle
 // operations. Operations run asynchronously: each one is executed in its own
 // goroutine against a per-infrastructure lock, so two operations can never run
 // concurrently against the same deployment while different deployments proceed
 // in parallel.
 type InfrastructureService struct {
-	infraRepo   repository.InfrastructureRepository
-	opRepo      repository.InfrastructureOperationRepository
-	provisioner provisioning.Provisioner
-	metrics     *provisioning.Metrics
-	logger      *log.Logger
+	infraRepo    repository.InfrastructureRepository
+	opRepo       repository.InfrastructureOperationRepository
+	provisioner  provisioning.Provisioner
+	bootstrapper BootstrapRunner
+	metrics      *provisioning.Metrics
+	logger       *log.Logger
 
 	// lock guards locks and cancels.
 	lock sync.Mutex
@@ -60,6 +67,12 @@ func NewInfrastructureService(
 		locks:       make(map[string]*sync.Mutex),
 		cancels:     make(map[string]context.CancelFunc),
 	}
+}
+
+// SetBootstrapper wires the node bootstrapper (SSH + WireGuard) used by
+// OperationBootstrap.
+func (s *InfrastructureService) SetBootstrapper(runner BootstrapRunner) {
+	s.bootstrapper = runner
 }
 
 // Recover repairs state after a control-plane restart: operations interrupted
@@ -286,17 +299,25 @@ func (s *InfrastructureService) runOperation(ctx context.Context, op *domain.Inf
 			infra.Status.Nodes = nil
 		}
 	case domain.OperationBootstrap:
-		// Bootstrap is not a Terraform operation; it is a node networking &
-		// agent installation process. Mark the infrastructure as bootstrapping
-		// and record the operation so it can be tracked and resumed.
-		infra.Status.BootstrapState = domain.BootstrapPhasePending
+		if s.bootstrapper == nil {
+			infra.Status.BootstrapState = domain.BootstrapPhasePending
+			infra.UpdatedAt = time.Now().UTC()
+			if err := s.infraRepo.Update(ctx, infra); err != nil && s.logger != nil {
+				s.logger.Printf("updating infrastructure %s bootstrap phase: %v", infra.ID, err)
+			}
+			break
+		}
+		infra.Status.BootstrapState = domain.BootstrapPhaseConnecting
 		infra.UpdatedAt = time.Now().UTC()
 		if err := s.infraRepo.Update(ctx, infra); err != nil && s.logger != nil {
 			s.logger.Printf("updating infrastructure %s bootstrap phase: %v", infra.ID, err)
 		}
-		// Note: actual bootstrap execution (SSH, WireGuard, agent install)
-		// would be triggered by the bootstrap API and is out of scope for the
-		// provisioner layer.
+		if err := s.bootstrapper.BootstrapInfrastructure(ctx, infra); err != nil {
+			infra.Status.BootstrapState = domain.BootstrapPhaseFailed
+			opErr = err
+		} else {
+			infra.Status.BootstrapState = domain.BootstrapPhaseReady
+		}
 	}
 
 	completed := time.Now().UTC()
