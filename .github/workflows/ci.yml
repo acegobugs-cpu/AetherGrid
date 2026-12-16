@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  control-plane:
+    name: Control Plane
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: controlPlane
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: controlPlane/go.mod
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  node-agent:
+    name: Edge Node Agent
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: nodeAgent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: nodeAgent/go.mod
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  operator:
+    name: Kubernetes Operator
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: operator
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: operator/go.mod
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  e2e:
+    name: Multi-Component E2E
+    runs-on: ubuntu-latest
+    needs: [control-plane, node-agent]
+    defaults:
+      run:
+        working-directory: tests/e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: controlPlane/go.mod
+      - run: go test -v ./...

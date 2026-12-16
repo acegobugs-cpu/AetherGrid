@@ -2,7 +2,7 @@
 
 ## Project Definition & Architecture
 
-> **Status:** Phases 0–12 Complete (Next: Phase 13 — Deployment)
+> **Status:** Phases 0–13 Complete (Next: Phase 14 — Portfolio)
 > **Version:** 0.1
 > **Year:** 2026
 
@@ -709,6 +709,6 @@ PHASE 11 — Observability (Prometheus) ✅
    ↓
 PHASE 12 — E2E Testing ✅
    ↓
-PHASE 13 — Deployment (Next)
+PHASE 13 — Deployment ✅
    ↓
-PHASE 14 — Portfolio
+PHASE 14 — Portfolio (Next)
