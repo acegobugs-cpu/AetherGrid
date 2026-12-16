@@ -2,7 +2,7 @@
 
 ## Project Definition & Architecture
 
-> **Status:** Phases 0–10 Implemented (Core, Kubernetes, Provisioning, Networking, Recovery, Security)
+> **Status:** Phases 0–10 + Observability Implemented
 > **Version:** 0.1
 > **Year:** 2026
 
@@ -725,4 +725,4 @@ Deployment
 PHASE 13
 Portfolio
 
-> **Implementation note:** Phases 6–10 in `agent/Phase6.md`–`Phase10.md` were executed in the order Terraform (6), WireGuard/SSH Bootstrap (7), k3s Cluster Bootstrap (8), Autonomous Recovery (9), and Security Hardening (10). Observability (Prometheus), multi-component E2E testing, and Deployment/CI remain on the roadmap.
+> **Implementation note:** Phases 6–10 in `agent/Phase6.md`–`Phase10.md` were executed in the order Terraform (6), WireGuard/SSH Bootstrap (7), k3s Cluster Bootstrap (8), Autonomous Recovery (9), and Security Hardening (10), followed by Prometheus Observability (`/metrics` on `controlPlane`, `nodeAgent`, and `operator`). Multi-component E2E testing and Deployment/CI remain on the roadmap.

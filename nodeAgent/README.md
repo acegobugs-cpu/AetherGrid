@@ -138,6 +138,7 @@ The agent exposes a loopback-only HTTP API for health checks and local debugging
 ```bash
 curl http://127.0.0.1:9090/health   # {"status":"READY","node_id":"..."} or 503
 curl http://127.0.0.1:9090/status   # full runtime status
+curl http://127.0.0.1:9090/metrics  # Prometheus metrics (agent readiness, sync, k8s gauges)
 ```
 
 ---

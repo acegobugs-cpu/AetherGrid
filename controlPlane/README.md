@@ -4,12 +4,16 @@ A software-controlled system for provisioning, connecting, deploying, monitoring
 
 AETHER-GRID follows a **desired-state and reconciliation model**: an operator declares what the infrastructure should look like, and the system continuously compares that desired state against the actual state of the edge fleet, detecting (and repairing) drift.
 
-This repository contains the **Control Plane** across four phases:
+This repository contains the **Control Plane** across the implemented phases:
 
 - **Phase 1** — control plane foundation: node registry, desired/actual state, heartbeats, drift detection.
 - **Phase 2** — the Edge Node Agent (in `../nodeAgent`).
 - **Phase 3** — the **Reconciliation Engine**: continuous observation, planning and corrective action execution.
 - **Phase 4** — the **Kubernetes Integration** layer: cluster observation through the agent, Kubernetes desired/actual state and drift detection.
+- **Phase 6–8** — **Infrastructure Provisioning (Terraform)**, **WireGuard/SSH Node Bootstrap**, and **k3s Cluster Bootstrap**.
+- **Phase 9** — **Autonomous Infrastructure Reconciliation & Recovery** (threshold-based failure confirmation, circuit breaker, flapping detection, worker replacement).
+- **Phase 10** — **Security Hardening** (per-node bearer credentials, bootstrap tokens, RBAC, TLS, rate limiting, audit trail).
+- **Observability** — **Prometheus `/metrics`** endpoint on `GET /metrics`.
 
 ---
 
@@ -285,6 +289,7 @@ All endpoints accept and return JSON. Errors are returned consistently as `{"err
 | GET    | `/nodes/{id}/kubernetes`               | Get a node's Kubernetes desired + observed state |
 | GET    | `/nodes/{id}/kubernetes/nodes`         | List cluster nodes via the agent (`202`)         |
 | GET    | `/nodes/{id}/kubernetes/pods`          | List cluster pods via the agent (`202`)          |
+| GET    | `/metrics`                             | Prometheus text exposition metrics (`viewer`+)   |
 
 ### curl examples
 
@@ -446,6 +451,18 @@ boundaries, credential lifecycle, incident procedure and known limitations.
 
 Copy `.env.example` to `.env` (gitignored) and adjust. Real credentials must
 never be committed.
+
+---
+
+## Observability (Prometheus)
+
+The control plane exposes Prometheus text exposition metrics (`text/plain; version=0.0.4`) at `GET /metrics`, protected by the `viewer` RBAC policy (scrape with a `viewer` or higher `Authorization: Bearer <key>` header).
+
+Exported metric families include:
+- **Process & HTTP**: `aether_process_uptime_seconds`, `aether_go_goroutines`, `aether_http_requests_total{method,status}`
+- **Fleet & Clusters**: `aether_nodes_total{status}`, `aether_nodes_kubernetes_enabled`, `aether_nodes_wireguard_enabled`, `aether_clusters_total{state}`
+- **Reconciliation & Recovery**: `aether_reconcile_nodes_total`, `aether_reconcile_cycles_total{result}`, `aether_reconcile_commands_dispatched_total`, `aether_reconcile_pending_work`, `aether_recovery_*`
+- **Provisioning & k3s**: `aether_provisioning_operations_total`, `aether_provisioning_operation_failures_total`, `aether_provisioning_operations_running`, `aether_provisioning_last_operation_duration_seconds`, `aether_k3s_*`
 
 ---
 

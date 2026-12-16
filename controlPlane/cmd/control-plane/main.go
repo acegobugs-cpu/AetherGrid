@@ -109,11 +109,12 @@ func main() {
 		cfg.TerraformTimeout,
 		logger,
 	)
+	provMetrics := &provisioning.Metrics{}
 	infrastructureService := service.NewInfrastructureService(
 		infraRepo,
 		infraRepo,
 		provisioner,
-		&provisioning.Metrics{},
+		provMetrics,
 		logger,
 	)
 	wgProvisioner := wg.NewProvisioner("")
@@ -123,11 +124,12 @@ func main() {
 	reconcilerSvc.SetReplacementProvisioner(
 		service.NewReplacementProvisioner(infrastructureService, nodeRepo, logger))
 
+	k3sMetrics := &k3s.Metrics{}
 	k3sBootstrapper := k3s.NewK3sBootstrapper(
 		k3s.NewSystemSSHExecutor(),
 		nil,
 		k3s.NewClusterStoreAdapter(clusterRepo, nodeRepo),
-		&k3s.Metrics{},
+		k3sMetrics,
 		logger,
 	)
 
@@ -150,6 +152,8 @@ func main() {
 			Commands:        commandService,
 			Infrastructures: infrastructureService,
 			Clusters:        clusterService,
+			ProvMetrics:     provMetrics,
+			K3sMetrics:      k3sMetrics,
 		},
 		apihandler.Security{
 			Credentials:      credentials,

@@ -14,8 +14,11 @@ import (
 
 	"AetherGrid/controlPlane/internal/audit"
 	"AetherGrid/controlPlane/internal/auth"
+	"AetherGrid/controlPlane/internal/bootstrapper/k3s"
 	"AetherGrid/controlPlane/internal/http/handlers"
 	"AetherGrid/controlPlane/internal/http/middleware"
+	"AetherGrid/controlPlane/internal/metrics"
+	"AetherGrid/controlPlane/internal/provisioning"
 	"AetherGrid/controlPlane/internal/service"
 )
 
@@ -46,6 +49,8 @@ type Services struct {
 	Commands        *service.CommandService
 	Infrastructures *service.InfrastructureService
 	Clusters        *service.ClusterService
+	ProvMetrics     *provisioning.Metrics
+	K3sMetrics      *k3s.Metrics
 }
 
 // NewRouter assembles the complete HTTP handler for the control plane API.
@@ -62,6 +67,16 @@ func NewRouter(services Services, security Security, logger *log.Logger) http.Ha
 	kubernetesHandler := handlers.NewKubernetesHandler(services.Nodes, services.Commands, logger)
 	infrastructureHandler := handlers.NewInfrastructureHandler(services.Infrastructures, security.Auditor, logger)
 	clusterHandler := handlers.NewClusterHandler(services.Clusters, logger)
+	httpCounter := metrics.NewHTTPCounter()
+	metricsHandler := handlers.NewMetricsHandler(handlers.MetricsHandlerDeps{
+		Nodes:       services.Nodes,
+		Reconciler:  services.Reconciler,
+		Clusters:    services.Clusters,
+		ProvMetrics: services.ProvMetrics,
+		K3sMetrics:  services.K3sMetrics,
+		HTTP:        httpCounter,
+		StartedAt:   time.Now().UTC(),
+	})
 
 	mux := http.NewServeMux()
 	authz := middleware.NewAuthorize(security.Auditor)
@@ -161,14 +176,17 @@ func NewRouter(services Services, security Security, logger *log.Logger) http.Ha
 	guard("GET /operations/{id}", viewer, nil, infrastructureHandler.GetOperation)
 	guard("POST /operations/{id}/cancel", operator, mutatingLimiter, infrastructureHandler.CancelOperation)
 
-	return assemble(logger, security, mux)
+	guard("GET /metrics", viewer, nil, metricsHandler.ServeHTTP)
+
+	return assemble(logger, security, httpCounter, mux)
 }
 
 // assemble layers the middleware chain around the routed mux. Context values
 // flow inward, so the access log sits directly above the mux where it can
 // observe both the correlation ID and the authenticated principal.
-func assemble(logger *log.Logger, security Security, mux *http.ServeMux) http.Handler {
+func assemble(logger *log.Logger, security Security, httpCounter *metrics.HTTPCounter, mux *http.ServeMux) http.Handler {
 	handler := middleware.Log(logger, mux)
+	handler = middleware.Metrics(httpCounter, handler)
 	handler = middleware.Authenticate(security.Credentials, security.StaticKeys, security.Auditor)(handler)
 	handler = middleware.RequestID(handler)
 	handler = middleware.LimitBody(middleware.DefaultMaxBodyBytes, handler)

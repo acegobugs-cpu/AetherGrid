@@ -116,6 +116,14 @@ type ControllerStatus struct {
 	LastReconciliation string `json:"last_reconciliation,omitempty"`
 }
 
+// Metrics returns the underlying reconciliation engine metrics, or nil.
+func (s *ReconciliationService) Metrics() *reconcile.Metrics {
+	if s.engine == nil {
+		return nil
+	}
+	return s.engine.Metrics()
+}
+
 // Status returns the engine's operational state and counters.
 func (s *ReconciliationService) Status() ControllerStatus {
 	metrics := s.engine.Metrics()
