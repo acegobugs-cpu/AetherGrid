@@ -10,3 +10,8 @@ scrape_configs:
       credentials: "dev-viewer-key-change-me-0001"
     static_configs:
       - targets: ["control-plane:8080"]
+
+  - job_name: "aether-node-agent"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["node-agent:9090"]

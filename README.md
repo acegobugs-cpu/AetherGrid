@@ -58,14 +58,22 @@ AETHER-GRID is a software-controlled, desired-state system for provisioning, con
 
 ## Quickstart (Docker Compose)
 
-Start the control plane and Prometheus scraper locally:
+Start the control plane, a simulated edge node agent, Prometheus, and Grafana locally:
 
 ```bash
 docker compose up --build
 ```
 
 - Control Plane API: `http://localhost:8080`
-- Prometheus UI: `http://localhost:9091` (pre-configured to scrape `control-plane:8080/metrics`)
+- Edge Node Agent Debug & Metrics: `http://localhost:9090/metrics`
+- Prometheus UI: `http://localhost:9091` (scrapes `control-plane` and `node-agent`)
+- Grafana UI: `http://localhost:3000` (`admin` / `admin`, pre-loaded **AETHER-GRID Control Plane & Fleet** dashboard)
+
+To deploy the Control Plane into Kubernetes alongside the Operator:
+
+```bash
+kubectl apply -k controlPlane/config/default
+```
 
 ---
 
@@ -99,13 +107,9 @@ cd tests/e2e && go test -v ./...
 
 ---
 
-## Roadmap (Next Phases)
+## Roadmap Status
 
-Phases 0–15 are complete (including `edge-node-libvirt` and `edge-node-aws` Terraform modules, real SSH/SCP `Prepare`/`InstallAgent`, and `ENABLE_WIREGUARD`/`DISABLE_WIREGUARD`/`ENABLE_KUBERNETES` reconcile actions). Remaining operational polish:
-
-- **Phase 16 — Operational Dashboards & Kubernetes Deployment**:
-  - Add Grafana + pre-built dashboard JSON and a simulated `node-agent` service to [docker-compose.yml](docker-compose.yml).
-  - Add Kubernetes deployment manifests (kustomize/Helm) for `controlPlane` alongside [operator/config](operator/config).
+All planned phases (**Phases 0–16**) are complete, including real `edge-node-libvirt` and `edge-node-aws` Terraform modules, real SSH/SCP `Prepare`/`InstallAgent`, executable `ENABLE_WIREGUARD`/`DISABLE_WIREGUARD`/`ENABLE_KUBERNETES` reconcile actions, Grafana dashboards + Compose `node-agent`, and `controlPlane` Kubernetes kustomize manifests ([controlPlane/config](controlPlane/config/default/kustomization.yaml)).
 
 ---
 

@@ -1,0 +1,75 @@
+{
+  "title": "AETHER-GRID Control Plane & Fleet",
+  "uid": "aether-grid-overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Registered Nodes by Status",
+      "gridPos": { "x": 0, "y": 0, "w": 8, "h": 6 },
+      "targets": [
+        { "expr": "aether_nodes_total", "legendFormat": "{{status}}" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Clusters by State",
+      "gridPos": { "x": 8, "y": 0, "w": 8, "h": 6 },
+      "targets": [
+        { "expr": "aether_clusters_total", "legendFormat": "{{state}}" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Control Plane Uptime (s)",
+      "gridPos": { "x": 16, "y": 0, "w": 8, "h": 6 },
+      "targets": [
+        { "expr": "aether_process_uptime_seconds", "legendFormat": "uptime" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "HTTP Request Rate by Method & Status",
+      "gridPos": { "x": 0, "y": 6, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "sum by (method, status) (rate(aether_http_requests_total[1m]))", "legendFormat": "{{method}} {{status}}" }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Reconciliation Cycles by Result",
+      "gridPos": { "x": 12, "y": 6, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "rate(aether_reconcile_cycles_total[1m])", "legendFormat": "{{result}}" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Autonomous Recovery Counters",
+      "gridPos": { "x": 0, "y": 14, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "aether_recovery_started_total", "legendFormat": "started" },
+        { "expr": "aether_recovery_succeeded_total", "legendFormat": "succeeded" },
+        { "expr": "aether_recovery_failed_total", "legendFormat": "failed" },
+        { "expr": "aether_recovery_blocked_total", "legendFormat": "blocked" }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Edge Agent Readiness",
+      "gridPos": { "x": 12, "y": 14, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "aether_agent_ready", "legendFormat": "{{instance}}" }
+      ]
+    }
+  ]
+}

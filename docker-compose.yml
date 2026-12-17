@@ -11,9 +11,33 @@ services:
       SERVER_PORT: "8080"
       DATABASE_PATH: /app/data/aether-grid.db
       AUTH_STATIC_KEYS: "dev-admin-key-change-me-00001:admin,dev-operator-key-change-me-01:operator,dev-viewer-key-change-me-0001:viewer"
-      AUTH_OPEN_REGISTRATION: "false"
+      AUTH_OPEN_REGISTRATION: "true"
+      RECONCILIATION_INTERVAL: 10s
     volumes:
       - control_plane_data:/app/data
+    restart: unless-stopped
+
+  node-agent:
+    build:
+      context: ./nodeAgent
+      dockerfile: Dockerfile
+    ports:
+      - "9090:9090"
+    environment:
+      CONTROL_PLANE_URL: http://control-plane:8080
+      NODE_NAME: edge-compose-01
+      NODE_LOCATION: compose-local
+      AGENT_DATA_DIR: /app/data
+      AGENT_LISTEN_ADDR: 0.0.0.0:9090
+      AUTH_ALLOW_SELF_REGISTRATION: "true"
+      AGENT_ALLOW_INSECURE_TRANSPORT: "true"
+      HEARTBEAT_INTERVAL: 5s
+      STATE_REPORT_INTERVAL: 15s
+      COMMAND_POLL_INTERVAL: 5s
+    volumes:
+      - node_agent_data:/app/data
+    depends_on:
+      - control-plane
     restart: unless-stopped
 
   prometheus:
@@ -24,7 +48,24 @@ services:
       - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     depends_on:
       - control-plane
+      - node-agent
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
     restart: unless-stopped
 
 volumes:
   control_plane_data:
+  node_agent_data:

@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aether-control-plane
+  labels:
+    app.kubernetes.io/name: aether-control-plane
+    app.kubernetes.io/part-of: aether-grid
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aether-control-plane
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aether-control-plane
+        app.kubernetes.io/part-of: aether-grid
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: control-plane
+          image: aether-grid-control-plane:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: AETHERGRID_ENV
+              value: production
+            - name: SERVER_HOST
+              value: 0.0.0.0
+            - name: SERVER_PORT
+              value: "8080"
+            - name: DATABASE_PATH
+              value: /app/data/aether-grid.db
+            - name: AUTH_STATIC_KEYS
+              valueFrom:
+                secretKeyRef:
+                  name: aether-control-plane-auth
+                  key: static-keys
+            - name: TLS_CERT_FILE
+              value: /etc/aether/tls/tls.crt
+            - name: TLS_KEY_FILE
+              value: /etc/aether/tls/tls.key
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            limits:
+              cpu: 500m
+              memory: 256Mi
+            requests:
+              cpu: 100m
+              memory: 64Mi
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+            - name: tf-work
+              mountPath: /app/tf-work
+            - name: tls
+              mountPath: /etc/aether/tls
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: aether-control-plane-data
+        - name: tf-work
+          emptyDir: {}
+        - name: tls
+          secret:
+            secretName: aether-control-plane-tls
