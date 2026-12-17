@@ -101,12 +101,8 @@ cd tests/e2e && go test -v ./...
 
 ## Roadmap (Next Phases)
 
-The core platform (Phases 0–14) is complete. Future phases focus on real-world provider backends and production operations:
+Phases 0–15 are complete (including `edge-node-libvirt` and `edge-node-aws` Terraform modules, real SSH/SCP `Prepare`/`InstallAgent`, and `ENABLE_WIREGUARD`/`DISABLE_WIREGUARD`/`ENABLE_KUBERNETES` reconcile actions). Remaining operational polish:
 
-- **Phase 15 — Real Infrastructure & Remote Execution**:
-  - Replace the `local_file` Terraform module ([main.tf](controlPlane/terraform/modules/edge-node/main.tf)) with real VM/cloud provider modules (e.g., libvirt, AWS, GCP).
-  - Implement remote SSH/SCP binary transfer and `systemd` service setup in [ssh/bootstrapper.go](controlPlane/internal/bootstrapper/ssh/bootstrapper.go) (`Prepare`, `InstallAgent`).
-  - Implement `ENABLE_WIREGUARD`, `DISABLE_WIREGUARD`, and `ENABLE_KUBERNETES` actions in [executor.go](controlPlane/internal/reconcile/executor.go).
 - **Phase 16 — Operational Dashboards & Kubernetes Deployment**:
   - Add Grafana + pre-built dashboard JSON and a simulated `node-agent` service to [docker-compose.yml](docker-compose.yml).
   - Add Kubernetes deployment manifests (kustomize/Helm) for `controlPlane` alongside [operator/config](operator/config).

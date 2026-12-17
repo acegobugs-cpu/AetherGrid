@@ -54,6 +54,17 @@ func (s *ReconciliationService) SetReplacementProvisioner(provisioner reconcile.
 	s.executor.SetReplacementProvisioner(provisioner)
 }
 
+// SetNetworkReconciler wires the WireGuard reconciler for ENABLE_WIREGUARD and
+// DISABLE_WIREGUARD actions.
+func (s *ReconciliationService) SetNetworkReconciler(network reconcile.NetworkReconciler) {
+	s.executor.SetNetworkReconciler(network)
+}
+
+// SetKubernetesEnabler wires the Kubernetes enabler for ENABLE_KUBERNETES actions.
+func (s *ReconciliationService) SetKubernetesEnabler(k8s reconcile.KubernetesEnabler) {
+	s.executor.SetKubernetesEnabler(k8s)
+}
+
 // SetClusterInspector wires the recovery preconditions onto the engine. It
 // must be called before Start when cluster-aware preconditions are wanted.
 func (s *ReconciliationService) SetClusterInspector(inspector reconcile.ClusterInspector) {

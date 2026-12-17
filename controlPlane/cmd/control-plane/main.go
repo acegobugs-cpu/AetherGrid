@@ -123,9 +123,13 @@ func main() {
 	wgProvisioner := wg.NewProvisioner("")
 	infrastructureService.SetBootstrapper(service.NewInfraSSHBootstrapRunner(wgProvisioner, "", logger))
 
-	// Phase 9 autonomous worker replacement reuses the Phase 6 provisioner.
+	// Phase 9 autonomous worker replacement & Phase 15 reconcile actions.
 	reconcilerSvc.SetReplacementProvisioner(
 		service.NewReplacementProvisioner(infrastructureService, nodeRepo, logger))
+	reconcilerSvc.SetNetworkReconciler(
+		service.NewWireGuardReconciler(wgProvisioner, nodeRepo, logger))
+	reconcilerSvc.SetKubernetesEnabler(
+		service.NewCommandKubernetesEnabler(commandService, nodeRepo, logger))
 
 	k3sMetrics := &k3s.Metrics{}
 	k3sBootstrapper := k3s.NewK3sBootstrapper(

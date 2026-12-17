@@ -28,6 +28,20 @@ type ReplacementProvisioner interface {
 	ProvisionReplacement(ctx context.Context, failed *domain.Node) (*domain.Node, error)
 }
 
+// NetworkReconciler executes WireGuard enable/disable actions for a node.
+// Optional: when nil, ENABLE_WIREGUARD / DISABLE_WIREGUARD return
+// UnsupportedActionError.
+type NetworkReconciler interface {
+	EnableWireGuard(ctx context.Context, node *domain.Node) error
+	DisableWireGuard(ctx context.Context, node *domain.Node) error
+}
+
+// KubernetesEnabler executes ENABLE_KUBERNETES actions for a node.
+// Optional: when nil, ENABLE_KUBERNETES returns UnsupportedActionError.
+type KubernetesEnabler interface {
+	EnableKubernetes(ctx context.Context, node *domain.Node) error
+}
+
 // Executor is the execution abstraction. It carries out the corrective actions
 // planned by the planner.
 type Executor interface {
@@ -44,6 +58,8 @@ type Executor interface {
 type ReconciliationExecutor struct {
 	commands    CommandDispatcher
 	replacement ReplacementProvisioner
+	network     NetworkReconciler
+	kubernetes  KubernetesEnabler
 	nodes       NodeRepository
 }
 
@@ -66,6 +82,18 @@ func NewReconciliationExecutor(
 // PROVISION_REPLACEMENT actions.
 func (e *ReconciliationExecutor) SetReplacementProvisioner(replacement ReplacementProvisioner) {
 	e.replacement = replacement
+}
+
+// SetNetworkReconciler wires the optional WireGuard handler used for
+// ENABLE_WIREGUARD and DISABLE_WIREGUARD actions.
+func (e *ReconciliationExecutor) SetNetworkReconciler(network NetworkReconciler) {
+	e.network = network
+}
+
+// SetKubernetesEnabler wires the optional Kubernetes handler used for
+// ENABLE_KUBERNETES actions.
+func (e *ReconciliationExecutor) SetKubernetesEnabler(k8s KubernetesEnabler) {
+	e.kubernetes = k8s
 }
 
 // Execute applies a planned action.
@@ -94,10 +122,43 @@ func (e *ReconciliationExecutor) Execute(ctx context.Context, plan Plan) error {
 			return &RetryableError{Err: fmt.Errorf("provisioning replacement: %w", err)}
 		}
 		return nil
-	case ActionEnableKubernetes,
-		ActionDisableKubernetes,
-		ActionEnableWireGuard,
-		ActionDisableWireGuard:
+	case ActionEnableWireGuard:
+		if e.network == nil || e.nodes == nil {
+			return &UnsupportedActionError{Action: plan.Action}
+		}
+		node, err := e.nodes.GetByID(ctx, plan.NodeID)
+		if err != nil {
+			return fmt.Errorf("failed to load node for WireGuard enable: %w", err)
+		}
+		if err := e.network.EnableWireGuard(ctx, node); err != nil {
+			return &RetryableError{Err: fmt.Errorf("enabling WireGuard: %w", err)}
+		}
+		return nil
+	case ActionDisableWireGuard:
+		if e.network == nil || e.nodes == nil {
+			return &UnsupportedActionError{Action: plan.Action}
+		}
+		node, err := e.nodes.GetByID(ctx, plan.NodeID)
+		if err != nil {
+			return fmt.Errorf("failed to load node for WireGuard disable: %w", err)
+		}
+		if err := e.network.DisableWireGuard(ctx, node); err != nil {
+			return &RetryableError{Err: fmt.Errorf("disabling WireGuard: %w", err)}
+		}
+		return nil
+	case ActionEnableKubernetes:
+		if e.kubernetes == nil || e.nodes == nil {
+			return &UnsupportedActionError{Action: plan.Action}
+		}
+		node, err := e.nodes.GetByID(ctx, plan.NodeID)
+		if err != nil {
+			return fmt.Errorf("failed to load node for Kubernetes enable: %w", err)
+		}
+		if err := e.kubernetes.EnableKubernetes(ctx, node); err != nil {
+			return &RetryableError{Err: fmt.Errorf("enabling Kubernetes: %w", err)}
+		}
+		return nil
+	case ActionDisableKubernetes:
 		return &UnsupportedActionError{Action: plan.Action}
 	default:
 		return &UnsupportedActionError{Action: plan.Action}

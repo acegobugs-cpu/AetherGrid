@@ -7,9 +7,30 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
+
+type fakeSSHRunner struct {
+	commands []string
+	copied   []string
+	stdin    []string
+}
+
+func (f *fakeSSHRunner) Run(_ context.Context, _, _, _, _, command string, stdin io.Reader) (string, error) {
+	f.commands = append(f.commands, command)
+	if stdin != nil {
+		b, _ := io.ReadAll(stdin)
+		f.stdin = append(f.stdin, string(b))
+	}
+	return "Linux x86_64\n", nil
+}
+
+func (f *fakeSSHRunner) Copy(_ context.Context, _, _, _, _, localPath, remotePath string) error {
+	f.copied = append(f.copied, localPath+"->"+remotePath)
+	return nil
+}
 
 type fakeNetMgr struct {
 	createErr   error
@@ -66,6 +87,9 @@ func TestSSHBootstrapperLifecycle(t *testing.T) {
 
 	logger := log.New(io.Discard, "", 0)
 	bs := NewSSHBootstrapper(ln.Addr().String(), keyPath, logger)
+	runner := &fakeSSHRunner{}
+	bs.SetRunner(runner)
+	bs.SetAgentBinaryPath("/tmp/node-agent")
 
 	// ConfigureNetwork without NetworkManager fails cleanly instead of panicking.
 	res, err := bs.ConfigureNetwork(context.Background(), "node-1")
@@ -83,6 +107,12 @@ func TestSSHBootstrapperLifecycle(t *testing.T) {
 	}
 	if !nm.registered {
 		t.Fatal("expected RegisterPeer to be called")
+	}
+	if len(runner.copied) != 1 || !strings.Contains(runner.copied[0], "/tmp/aether-agent") {
+		t.Fatalf("expected agent binary scp, got %v", runner.copied)
+	}
+	if len(runner.commands) < 4 {
+		t.Fatalf("expected Prepare + InstallAgent SSH commands, got %v", runner.commands)
 	}
 
 	// Missing private key fails Prepare cleanly.
