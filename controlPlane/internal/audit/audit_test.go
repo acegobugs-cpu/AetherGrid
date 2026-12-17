@@ -3,8 +3,11 @@ package audit
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"log"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -68,5 +71,34 @@ func TestLoggerRecordHandlesRepoErrorAndNilRepo(t *testing.T) {
 	lNil.Record(context.Background(), Event{Operation: OpCredentialRevoked})
 	if !strings.Contains(buf.String(), OpCredentialRevoked) {
 		t.Fatalf("expected audit line with nil repo, got %q", buf.String())
+	}
+}
+
+func TestLoggerRemoteWebhook(t *testing.T) {
+	received := make(chan Event, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var ev Event
+		if err := json.NewDecoder(r.Body).Decode(&ev); err == nil {
+			received <- ev
+		}
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	defer srv.Close()
+
+	l := NewLogger(log.New(&bytes.Buffer{}, "", 0), nil)
+	l.SetWebhook(srv.URL)
+	l.Record(context.Background(), Event{
+		Operation: OpCredentialRotated,
+		Actor:     "node-1",
+		ActorType: "agent",
+	})
+
+	select {
+	case ev := <-received:
+		if ev.Operation != OpCredentialRotated || ev.Actor != "node-1" {
+			t.Fatalf("unexpected shipped event: %+v", ev)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for remote audit webhook event")
 	}
 }

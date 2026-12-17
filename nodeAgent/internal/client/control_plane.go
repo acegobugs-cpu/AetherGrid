@@ -6,6 +6,7 @@ package client
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -149,6 +150,21 @@ func WithToken(token string) Option {
 	return func(c *Client) { c.token = token }
 }
 
+// WithTLSConfig configures custom TLS / mTLS settings on the HTTP transport.
+func WithTLSConfig(tlsCfg *tls.Config) Option {
+	return func(c *Client) {
+		if tlsCfg == nil {
+			return
+		}
+		c.http = &http.Client{
+			Timeout: 10 * time.Second,
+			Transport: &http.Transport{
+				TLSClientConfig: tlsCfg,
+			},
+		}
+	}
+}
+
 // New constructs a ControlPlaneClient talking to the given control plane base
 // URL.
 func New(baseURL string, options ...Option) *Client {
@@ -166,6 +182,26 @@ func New(baseURL string, options ...Option) *Client {
 
 // SetToken installs the credential used for all subsequent requests.
 func (c *Client) SetToken(token string) { c.token = token }
+
+// RotateCredential rotates the node's active agent credential via
+// POST /nodes/{id}/credentials/rotate and updates the client's bearer token.
+func (c *Client) RotateCredential(ctx context.Context, nodeID string) (RegisterResult, error) {
+	var resp struct {
+		NodeID     string `json:"node_id"`
+		Credential string `json:"credential"`
+	}
+	if err := c.do(ctx, http.MethodPost, "/nodes/"+nodeID+"/credentials/rotate", nil, &resp); err != nil {
+		return RegisterResult{}, err
+	}
+	if resp.Credential == "" {
+		return RegisterResult{}, fmt.Errorf("control plane returned empty rotated credential")
+	}
+	c.SetToken(resp.Credential)
+	return RegisterResult{
+		NodeID:     resp.NodeID,
+		Credential: resp.Credential,
+	}, nil
+}
 
 // Register POSTs /nodes and returns the assigned identity. This is only
 // available against control planes with explicitly enabled development

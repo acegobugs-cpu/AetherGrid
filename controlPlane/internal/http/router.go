@@ -39,6 +39,8 @@ type Security struct {
 	// defaults (30/min registration-class, 120/min mutating).
 	RegisterRatePerMinute int
 	MutationRatePerMinute int
+	// RateLimitStore optionally overrides the in-memory rate-limit bucket store.
+	RateLimitStore middleware.RateLimitStore
 }
 
 // Services bundles the service-layer dependencies of the router.
@@ -102,8 +104,8 @@ func NewRouter(services Services, security Security, logger *log.Logger) http.Ha
 	// Sensitive-route rate limiters. Registration endpoints are stricter:
 	// they are the only place an unauthenticated caller can obtain a
 	// credential, so abuse there must be expensive.
-	registerLimiter := middleware.NewRateLimiter(security.RegisterRatePerMinute, time.Minute)
-	mutatingLimiter := middleware.NewRateLimiter(security.MutationRatePerMinute, time.Minute)
+	registerLimiter := middleware.NewRateLimiterWithStore(security.RegisterRatePerMinute, time.Minute, security.RateLimitStore)
+	mutatingLimiter := middleware.NewRateLimiterWithStore(security.MutationRatePerMinute, time.Minute, security.RateLimitStore)
 
 	createNodePolicy := admin
 	if security.OpenRegistration {

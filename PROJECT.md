@@ -2,7 +2,7 @@
 
 ## Project Definition & Architecture
 
-> **Status:** Phases 0–13 Complete (Next: Phase 14 — Portfolio)
+> **Status:** Phases 0–14 Complete (Next: Phase 15 — Real Infrastructure & Remote Execution)
 > **Version:** 0.1
 > **Year:** 2026
 
@@ -711,4 +711,8 @@ PHASE 12 — E2E Testing ✅
    ↓
 PHASE 13 — Deployment ✅
    ↓
-PHASE 14 — Portfolio (Next)
+PHASE 14 — Portfolio & Production Hardening ✅
+   ↓
+PHASE 15 — Real Infrastructure & Remote Execution (Planned: real Terraform providers, SSH/SCP agent install, WireGuard/K8s reconcile actions)
+   ↓
+PHASE 16 — Operational Dashboards & Control Plane K8s Manifests (Planned: Grafana dashboards, Compose agent, controlPlane kustomize/Helm)

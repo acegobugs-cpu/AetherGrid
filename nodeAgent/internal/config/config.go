@@ -63,6 +63,15 @@ type Config struct {
 	// enabled. It must never be enabled where the control plane refuses
 	// anonymous registrations.
 	AllowSelfRegistration bool
+
+	// mTLS client configuration (optional).
+	TLSCAFile   string
+	TLSCertFile string
+	TLSKeyFile  string
+
+	// CredentialRotateInterval controls automatic background credential
+	// rotation. Zero disables background rotation.
+	CredentialRotateInterval time.Duration
 }
 
 // Defaults used when the corresponding environment variable is not set.
@@ -103,6 +112,10 @@ func FromEnv() Config {
 		KubernetesRequestTimeout: durationEnvOr("KUBERNETES_REQUEST_TIMEOUT", defaultKubernetesTimeout),
 		BootstrapToken:           os.Getenv("AETHER_BOOTSTRAP_TOKEN"),
 		AllowSelfRegistration:    envBoolOr("AUTH_ALLOW_SELF_REGISTRATION", false),
+		TLSCAFile:                os.Getenv("AGENT_TLS_CA_FILE"),
+		TLSCertFile:              os.Getenv("AGENT_TLS_CERT_FILE"),
+		TLSKeyFile:               os.Getenv("AGENT_TLS_KEY_FILE"),
+		CredentialRotateInterval: durationEnvOr("CREDENTIAL_ROTATE_INTERVAL", 30*24*time.Hour),
 	}
 }
 
@@ -151,6 +164,20 @@ func (c Config) Validate() error {
 	}
 	if c.KubernetesRequestTimeout <= 0 {
 		return fmt.Errorf("KUBERNETES_REQUEST_TIMEOUT must be positive")
+	}
+	if (c.TLSCertFile == "") != (c.TLSKeyFile == "") {
+		return fmt.Errorf("AGENT_TLS_CERT_FILE and AGENT_TLS_KEY_FILE must be set together")
+	}
+	for _, f := range []struct{ name, path string }{
+		{"AGENT_TLS_CA_FILE", c.TLSCAFile},
+		{"AGENT_TLS_CERT_FILE", c.TLSCertFile},
+		{"AGENT_TLS_KEY_FILE", c.TLSKeyFile},
+	} {
+		if f.path != "" {
+			if _, err := os.Stat(f.path); err != nil {
+				return fmt.Errorf("%s is not readable: %w", f.name, err)
+			}
+		}
 	}
 
 	// Phase 10 transport security: plaintext HTTP is only acceptable to

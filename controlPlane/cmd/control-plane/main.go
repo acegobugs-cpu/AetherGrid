@@ -3,6 +3,8 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"log"
 	"net/http"
@@ -82,6 +84,7 @@ func main() {
 
 	auditRepo := sqlite.NewAuditRepository(nodeRepo.DB())
 	auditor := audit.NewLogger(logger, auditRepo)
+	auditor.SetWebhook(cfg.AuditWebhookURL)
 
 	nodeService := service.NewNodeService(nodeRepo)
 	heartbeatService := service.NewHeartbeatService(nodeRepo)
@@ -161,6 +164,7 @@ func main() {
 			Auditor:          auditor,
 			OpenRegistration: cfg.OpenRegistration,
 			TLSEnabled:       cfg.TLSEnabled(),
+			RateLimitStore:   sqlite.NewRateLimitStore(nodeRepo.DB()),
 		},
 		logger,
 	)
@@ -171,9 +175,28 @@ func main() {
 	logger.Printf("infrastructure provisioning ready (bin=%s workdir=%s module=%s)",
 		cfg.TerraformBin, cfg.TerraformWorkDir, cfg.TerraformModuleDir)
 
+	var tlsCfg *tls.Config
+	if cfg.TLSClientCAFile != "" {
+		pemBytes, err := os.ReadFile(cfg.TLSClientCAFile)
+		if err != nil {
+			logger.Fatalf("reading TLS_CLIENT_CA_FILE: %v", err)
+		}
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM(pemBytes) {
+			logger.Fatalf("parsing TLS_CLIENT_CA_FILE PEM")
+		}
+		tlsCfg = &tls.Config{
+			ClientCAs:  pool,
+			ClientAuth: tls.RequireAndVerifyClientCert,
+			MinVersion: tls.VersionTLS12,
+		}
+		logger.Printf("mTLS client certificate verification enabled")
+	}
+
 	server := &http.Server{
 		Addr:              cfg.ListenAddress(),
 		Handler:           router,
+		TLSConfig:         tlsCfg,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,

@@ -56,6 +56,10 @@ type Config struct {
 	// TLSCertFile/TLSKeyFile enable HTTPS when both are set.
 	TLSCertFile string
 	TLSKeyFile  string
+	// TLSClientCAFile enables mTLS client certificate verification when set.
+	TLSClientCAFile string
+	// AuditWebhookURL optionally ships audit events to a remote HTTP sink.
+	AuditWebhookURL string
 	// StaticAuthKeys holds "token:role" human API keys (AUTH_STATIC_KEYS).
 	StaticAuthKeys []string
 	// OpenRegistration allows anonymous node self-registration. Development
@@ -151,6 +155,14 @@ func (c Config) Validate() error {
 	if (c.TLSCertFile == "") != (c.TLSKeyFile == "") {
 		return fmt.Errorf("TLS_CERT_FILE and TLS_KEY_FILE must be set together")
 	}
+	if c.TLSClientCAFile != "" {
+		if !c.TLSEnabled() {
+			return fmt.Errorf("TLS_CLIENT_CA_FILE requires TLS_CERT_FILE and TLS_KEY_FILE")
+		}
+		if _, err := os.Stat(c.TLSClientCAFile); err != nil {
+			return fmt.Errorf("TLS_CLIENT_CA_FILE is not readable: %w", err)
+		}
+	}
 
 	for _, pair := range c.StaticAuthKeys {
 		token, role, found := strings.Cut(pair, ":")
@@ -222,6 +234,8 @@ func FromEnv() Config {
 		Environment:           strings.ToLower(envOr("AETHERGRID_ENV", defaultEnvironment)),
 		TLSCertFile:           os.Getenv("TLS_CERT_FILE"),
 		TLSKeyFile:            os.Getenv("TLS_KEY_FILE"),
+		TLSClientCAFile:       os.Getenv("TLS_CLIENT_CA_FILE"),
+		AuditWebhookURL:       os.Getenv("AUDIT_WEBHOOK_URL"),
 		StaticAuthKeys:        splitNonEmpty(os.Getenv("AUTH_STATIC_KEYS")),
 		OpenRegistration:      envBoolOr("AUTH_OPEN_REGISTRATION", false),
 		BootstrapTokenTTL:     envDurationOr("BOOTSTRAP_TOKEN_TTL", defaultBootstrapTokenTTL),

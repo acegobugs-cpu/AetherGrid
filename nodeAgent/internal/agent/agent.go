@@ -5,12 +5,15 @@ package agent
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"log"
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -61,7 +64,39 @@ type Agent struct {
 
 // New constructs an agent from the given configuration and logger.
 func New(cfg config.Config, logger *log.Logger) *Agent {
-	return newAgent(cfg, logger, client.New(cfg.ControlPlaneURL), state.NewLocalCollector(cfg.Version))
+	var opts []client.Option
+	if tlsCfg, err := buildTLSConfig(cfg); err != nil {
+		logger.Printf("warning: configuring TLS: %v", err)
+	} else if tlsCfg != nil {
+		opts = append(opts, client.WithTLSConfig(tlsCfg))
+	}
+	return newAgent(cfg, logger, client.New(cfg.ControlPlaneURL, opts...), state.NewLocalCollector(cfg.Version))
+}
+
+func buildTLSConfig(cfg config.Config) (*tls.Config, error) {
+	if cfg.TLSCAFile == "" && cfg.TLSCertFile == "" {
+		return nil, nil
+	}
+	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12}
+	if cfg.TLSCAFile != "" {
+		pemBytes, err := os.ReadFile(cfg.TLSCAFile)
+		if err != nil {
+			return nil, fmt.Errorf("reading AGENT_TLS_CA_FILE: %w", err)
+		}
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM(pemBytes) {
+			return nil, fmt.Errorf("parsing AGENT_TLS_CA_FILE PEM")
+		}
+		tlsCfg.RootCAs = pool
+	}
+	if cfg.TLSCertFile != "" && cfg.TLSKeyFile != "" {
+		cert, err := tls.LoadX509KeyPair(cfg.TLSCertFile, cfg.TLSKeyFile)
+		if err != nil {
+			return nil, fmt.Errorf("loading client certificate: %w", err)
+		}
+		tlsCfg.Certificates = []tls.Certificate{cert}
+	}
+	return tlsCfg, nil
 }
 
 // newAgent is the shared constructor used by New and by tests.
@@ -137,6 +172,10 @@ func (a *Agent) Run(ctx context.Context) error {
 	go a.heartbeatLoop(runCtx)
 	go a.stateLoop(runCtx)
 	go a.commandLoop(runCtx)
+	if a.cfg.CredentialRotateInterval > 0 {
+		a.wg.Add(1)
+		go a.rotationLoop(runCtx)
+	}
 
 	a.logger.Printf("agent running: node_id=%s", a.currentNodeID())
 	<-runCtx.Done()
@@ -623,4 +662,47 @@ func formatTime(t time.Time) string {
 		return ""
 	}
 	return t.UTC().Format(time.RFC3339Nano)
+}
+
+type credentialRotator interface {
+	RotateCredential(ctx context.Context, nodeID string) (client.RegisterResult, error)
+}
+
+func (a *Agent) rotationLoop(ctx context.Context) {
+	defer a.wg.Done()
+	rotator, ok := a.cpClient.(credentialRotator)
+	if !ok {
+		return
+	}
+	ticker := time.NewTicker(a.cfg.CredentialRotateInterval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			nodeID := a.currentNodeID()
+			if nodeID == "" {
+				continue
+			}
+			res, err := rotator.RotateCredential(ctx, nodeID)
+			if err != nil {
+				if client.IsUnauthorized(err) {
+					a.logger.Printf("credential rejected during rotation (node_id=%s); stopping agent", nodeID)
+					if a.cancel != nil {
+						a.cancel()
+					}
+					return
+				}
+				a.logger.Printf("credential rotation failed: node_id=%s error=%v", nodeID, err)
+				continue
+			}
+			if err := a.identityStore.SaveCredential(res.Credential); err != nil {
+				a.logger.Printf("saving rotated credential: node_id=%s error=%v", nodeID, err)
+				continue
+			}
+			a.logger.Printf("credential rotated automatically: node_id=%s", nodeID)
+		}
+	}
 }

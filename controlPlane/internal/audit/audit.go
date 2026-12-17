@@ -6,8 +6,12 @@
 package audit
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"log"
+	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -65,6 +69,10 @@ type Logger struct {
 
 	mu      sync.Mutex
 	persist bool
+
+	webhookURL string
+	webhookCh  chan Event
+	httpClient *http.Client
 }
 
 // NewLogger constructs an audit logger. A nil repository disables durable
@@ -81,6 +89,47 @@ func NewLogger(logger *log.Logger, repo Repository) *Logger {
 
 // SetClock overrides the time source (used by tests).
 func (l *Logger) SetClock(now func() time.Time) { l.now = now }
+
+// SetWebhook configures an optional remote HTTP endpoint for asynchronous
+// audit log shipping. Empty string disables remote shipping.
+func (l *Logger) SetWebhook(url string) {
+	url = strings.TrimSpace(url)
+	if url == "" {
+		return
+	}
+	l.mu.Lock()
+	l.webhookURL = url
+	if l.httpClient == nil {
+		l.httpClient = &http.Client{Timeout: 5 * time.Second}
+	}
+	if l.webhookCh == nil {
+		l.webhookCh = make(chan Event, 256)
+		go l.shipLoop()
+	}
+	l.mu.Unlock()
+}
+
+func (l *Logger) shipLoop() {
+	for event := range l.webhookCh {
+		payload, err := json.Marshal(event)
+		if err != nil {
+			continue
+		}
+		req, err := http.NewRequest(http.MethodPost, l.webhookURL, bytes.NewReader(payload))
+		if err != nil {
+			continue
+		}
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := l.httpClient.Do(req)
+		if err != nil {
+			if l.logger != nil {
+				l.logger.Printf("AUDIT remote shipping failed for %s: %v", event.Operation, err)
+			}
+			continue
+		}
+		_ = resp.Body.Close()
+	}
+}
 
 // Record writes one audit event. Persistence failures are logged but never
 // block request handling; the append-only table is best-effort while the
@@ -101,6 +150,14 @@ func (l *Logger) Record(ctx context.Context, event Event) {
 
 	l.logger.Printf("AUDIT operation=%s actor=%s actor_type=%s resource=%q result=%s request_id=%s source=%s reason=%q",
 		event.Operation, event.Actor, event.ActorType, event.Resource, event.Result, event.RequestID, event.Source, event.Reason)
+
+	if l.webhookCh != nil {
+		select {
+		case l.webhookCh <- event:
+		default:
+			l.logger.Printf("AUDIT remote shipping queue full; dropping %s", event.Operation)
+		}
+	}
 
 	if !l.persist {
 		return
